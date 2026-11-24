@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
 export async function GET(request: NextRequest) {
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
     }).catch(() => null);
   }
 
-  const response = NextResponse.redirect(new URL("/login", request.url));
+  const response = NextResponse.redirect(new URL("/login", publicOrigin(request)));
   response.cookies.delete(SESSION_COOKIE_NAME);
   return response;
 }

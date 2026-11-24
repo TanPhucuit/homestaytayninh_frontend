@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { homeForRole, parseRole } from "@/lib/rbac";
 import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
@@ -11,7 +12,7 @@ type BackendLoginResponse = {
 };
 
 export async function POST(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  const origin = publicOrigin(request);
   const formData = await request.formData();
   const email = normalizeDemoLoginEmail(String(formData.get("email") ?? "").trim());
   const password = String(formData.get("password") ?? "");

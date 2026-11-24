@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicOrigin } from "@/lib/public-origin";
 import { homeForRole, parseRole } from "@/lib/rbac";
 import { OAUTH_NEXT_COOKIE_NAME, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from "@/lib/session-cookie";
 
@@ -11,7 +12,7 @@ type BackendLoginResponse = {
 };
 
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  const origin = publicOrigin(request);
   const oauthError = request.nextUrl.searchParams.get("error");
   if (oauthError) {
     return redirectWithClearedOAuthCookies(request, oauthError === "access_denied" ? "/login?error=google_access_denied" : "/login?error=oauth");
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
 }
 
 function redirectWithClearedOAuthCookies(request: NextRequest, path: string) {
-  const response = NextResponse.redirect(new URL(path, request.nextUrl.origin));
+  const response = NextResponse.redirect(new URL(path, publicOrigin(request)));
   response.cookies.delete(OAUTH_STATE_COOKIE_NAME);
   response.cookies.delete(OAUTH_NEXT_COOKIE_NAME);
   return response;
