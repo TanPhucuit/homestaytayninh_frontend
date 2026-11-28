@@ -154,6 +154,18 @@ export async function getOwnerBookings(role: UserRole = "OWNER_STAFF"): Promise<
   return apiGet<Booking[]>(endpoints.owner.bookings, role, { cache: "no-store" });
 }
 
+export async function getOwnerHomestayStaff(homestayId: string, role: UserRole = "OWNER"): Promise<UserProfile[]> {
+  return apiGet<UserProfile[]>(endpoints.owner.staff(homestayId), role, { cache: "no-store" });
+}
+
+export async function assignOwnerStaff(homestayId: string, email: string, role: UserRole = "OWNER"): Promise<UserProfile> {
+  return apiMutation<UserProfile>(endpoints.owner.staff(homestayId), "POST", { email }, role);
+}
+
+export async function unassignOwnerStaff(homestayId: string, staffId: string, role: UserRole = "OWNER") {
+  return apiMutation<{ removed: boolean }>(endpoints.owner.staffMember(homestayId, staffId), "DELETE", undefined, role);
+}
+
 export async function createOwnerHomestay(input: Partial<Homestay>, role: UserRole = "OWNER"): Promise<Homestay> {
   return apiMutation<Homestay>(endpoints.owner.homestays, "POST", input, role);
 }

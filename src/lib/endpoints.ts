@@ -21,6 +21,8 @@ export const endpoints = {
     rooms: (homestayId: string) => `/api/owner/homestays/${homestayId}/rooms`,
     room: (homestayId: string, roomId: string) => `/api/owner/homestays/${homestayId}/rooms/${roomId}`,
     rates: (homestayId: string, roomId: string) => `/api/owner/homestays/${homestayId}/rooms/${roomId}/rates`,
+    staff: (homestayId: string) => `/api/owner/homestays/${homestayId}/staff`,
+    staffMember: (homestayId: string, staffId: string) => `/api/owner/homestays/${homestayId}/staff/${staffId}`,
     services: (homestayId: string) => `/api/owner/homestays/${homestayId}/services`,
     service: (homestayId: string, serviceId: string) => `/api/owner/homestays/${homestayId}/services/${serviceId}`,
     bookings: "/api/owner/bookings",

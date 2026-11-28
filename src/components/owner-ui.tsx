@@ -5,13 +5,15 @@ import { BookingCard, PageShell, StatTile, StatusBadge } from "./customer-ui";
 import { ConfirmActionButton } from "./confirm-action-button";
 import { FlashMessage } from "./feedback-state";
 import { MutationForm } from "./mutation-form";
-import { Booking, Homestay } from "@/lib/types";
+import { Booking, Homestay, UserProfile } from "@/lib/types";
 import { money } from "@/lib/api";
 import { FlashState } from "@/lib/flash";
 import {
+  assignStaffInlineAction,
   createImageInlineAction,
   createRoomRateInlineAction,
   updateHomestayInlineAction,
+  unassignStaffInlineAction,
   updateOwnerBookingStatusInlineAction,
   updateRoomInlineAction,
   updateServiceInlineAction
@@ -184,7 +186,47 @@ function inventoryTotals(homestay: Homestay) {
   };
 }
 
-export function OwnerInventory({ homestays }: { homestays: Homestay[] }) {
+function OwnerStaffPanel({ homestayId, staff }: { homestayId: string; staff: UserProfile[] }) {
+  return (
+    <details className="mt-4 rounded-2xl border border-line-soft bg-white p-4">
+      <summary className="cursor-pointer font-bold text-leaf">Nhân viên phụ trách ({staff.length})</summary>
+      <p className="mt-3 text-sm leading-6 text-muted">
+        Nhân viên được gán sẽ xử lý đơn, check-in, check-out, đặt hộ và gọi dịch vụ cho homestay này. Chỉ gán được tài khoản có vai trò Owner Staff do quản trị viên tạo; nhập đúng email đăng nhập của nhân viên.
+      </p>
+      {staff.length ? (
+        <ul className="mt-4 grid gap-2">
+          {staff.map((member) => (
+            <li className="flex flex-col justify-between gap-3 rounded-xl bg-sand px-4 py-3 sm:flex-row sm:items-center" key={member.id}>
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink">{member.name}</span>
+                <span className="block break-all text-sm text-muted">{member.email}</span>
+              </span>
+              <MutationForm action={unassignStaffInlineAction}>
+                <input type="hidden" name="homestayId" value={homestayId} />
+                <input type="hidden" name="staffId" value={member.id} />
+                <ConfirmActionButton className="btn-secondary min-h-10 px-4 text-sm" message={`Gỡ ${member.name} khỏi homestay này? Nhân viên sẽ không còn xem và xử lý được đơn của homestay.`} pendingLabel="Đang gỡ...">
+                  Gỡ
+                </ConfirmActionButton>
+              </MutationForm>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-4 rounded-xl bg-leaf-soft p-4 text-sm text-muted">Chưa có nhân viên nào được gán cho homestay này.</p>
+      )}
+      <MutationForm action={assignStaffInlineAction} className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end" resetOnSuccess>
+        <input type="hidden" name="homestayId" value={homestayId} />
+        <label className="grid gap-2 text-sm font-semibold text-ink-soft">
+          Email nhân viên
+          <input className="field" name="email" type="email" placeholder="nhanvien@gmail.com" autoComplete="off" required />
+        </label>
+        <ActionButton className="btn-primary" pendingLabel="Đang gán...">Gán nhân viên</ActionButton>
+      </MutationForm>
+    </details>
+  );
+}
+
+export function OwnerInventory({ homestays, staffByHomestay = {} }: { homestays: Homestay[]; staffByHomestay?: Record<string, UserProfile[]> }) {
   return (
     <section className="grid gap-5">
       {homestays.map((homestay) => {
@@ -300,6 +342,8 @@ export function OwnerInventory({ homestays }: { homestays: Homestay[] }) {
                 <ActionButton className="btn-secondary w-full self-end" pendingLabel="Đang thêm...">Thêm ảnh</ActionButton>
               </MutationForm>
             </details>
+
+            <OwnerStaffPanel homestayId={homestay.id} staff={staffByHomestay[homestay.id] ?? []} />
 
             <div className="mt-5 grid gap-4 xl:grid-cols-2">
               <details className="rounded-2xl border border-line-soft bg-white p-4">

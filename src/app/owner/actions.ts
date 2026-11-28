@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  assignOwnerStaff,
   createOwnerHomestay,
   createOwnerImage,
   createOwnerRoom,
@@ -10,12 +11,14 @@ import {
   createOwnerService,
   createProxyBooking,
   getOwnerHomestays,
+  unassignOwnerStaff,
   updateOwnerBookingStatus,
   updateOwnerHomestay,
   updateOwnerRoom,
   updateOwnerService
 } from "@/lib/api";
 import { actionErrorMessage } from "@/lib/action-errors";
+import { ApiClientError } from "@/lib/api-client";
 import { flashUrl } from "@/lib/flash";
 import { mutationError, mutationSuccess, type MutationState } from "@/lib/mutation-state";
 import { getCurrentUser } from "@/lib/rbac";
@@ -274,6 +277,53 @@ export async function updateHomestayInlineAction(_state: OwnerFormState, formDat
     return mutationSuccess("Đã lưu homestay.");
   } catch (error) {
     return ownerActionError(error);
+  }
+}
+
+function staffActionError(error: unknown, kind: "assign" | "unassign"): OwnerFormState {
+  if (error instanceof ApiClientError) {
+    if (error.status === 404) {
+      return mutationError(
+        kind === "assign"
+          ? "Không tìm thấy tài khoản nhân viên với email này. Tài khoản phải do quản trị viên tạo với vai trò Owner Staff."
+          : "Nhân viên này không còn được gán cho homestay."
+      );
+    }
+    if (error.status === 400 && kind === "assign") {
+      return mutationError("Không gán được: email này không thuộc tài khoản Owner Staff hoặc tài khoản đang bị khóa.");
+    }
+    if (error.status === 403) return mutationError("Bạn chỉ được quản lý nhân viên của homestay do chính mình sở hữu.");
+  }
+  return ownerActionError(error);
+}
+
+export async function assignStaffInlineAction(_state: OwnerFormState, formData: FormData): Promise<OwnerFormState> {
+  try {
+    await requireOwner();
+    const homestayId = text(formData, "homestayId");
+    if (!homestayId) throw new Error("Thiếu homestay để gán nhân viên.");
+    const email = requiredText(formData, "email", "email nhân viên");
+    const staff = await assignOwnerStaff(homestayId, email, "OWNER");
+    revalidatePath("/owner/manage");
+    revalidatePath("/owner");
+    return mutationSuccess(`Đã gán ${staff.name || staff.email} phụ trách homestay.`);
+  } catch (error) {
+    return staffActionError(error, "assign");
+  }
+}
+
+export async function unassignStaffInlineAction(_state: OwnerFormState, formData: FormData): Promise<OwnerFormState> {
+  try {
+    await requireOwner();
+    const homestayId = text(formData, "homestayId");
+    const staffId = text(formData, "staffId");
+    if (!homestayId || !staffId) throw new Error("Thiếu thông tin nhân viên hoặc homestay.");
+    await unassignOwnerStaff(homestayId, staffId, "OWNER");
+    revalidatePath("/owner/manage");
+    revalidatePath("/owner");
+    return mutationSuccess("Đã gỡ nhân viên khỏi homestay.");
+  } catch (error) {
+    return staffActionError(error, "unassign");
   }
 }
 

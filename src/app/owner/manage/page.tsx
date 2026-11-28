@@ -2,7 +2,7 @@ import { AccessDenied } from "@/components/access-denied";
 import { ActionButton } from "@/components/action-button";
 import { MutationForm } from "@/components/mutation-form";
 import { OwnerInventory, OwnerShell } from "@/components/owner-ui";
-import { getOwnerHomestays } from "@/lib/api";
+import { getOwnerHomestays, getOwnerHomestayStaff } from "@/lib/api";
 import { flashFromSearchParams, FlashSearchParams } from "@/lib/flash";
 import { canAccess, getCurrentUser } from "@/lib/rbac";
 import { createHomestayInlineAction } from "../actions";
@@ -20,6 +20,10 @@ export default async function OwnerManagePage({ searchParams }: { searchParams: 
   }
 
   const homestays = await getOwnerHomestays("OWNER");
+  const staffEntries = await Promise.all(
+    homestays.map(async (homestay) => [homestay.id, await getOwnerHomestayStaff(homestay.id, "OWNER").catch(() => [])] as const)
+  );
+  const staffByHomestay = Object.fromEntries(staffEntries);
 
   return (
     <OwnerShell title="Quản lý homestay, phòng, giá và dịch vụ" description="Tạo homestay, thêm phòng, cập nhật dịch vụ đi kèm, hình ảnh và giá theo ngày. Các thao tác ngừng bán chỉ đổi trạng thái, không xóa dữ liệu." flash={flash}>
@@ -79,7 +83,7 @@ export default async function OwnerManagePage({ searchParams }: { searchParams: 
           </div>
           <p className="max-w-xl text-sm leading-6 text-muted">Ảnh, bảng giá theo ngày, trạng thái bán phòng và dịch vụ được chỉnh trong từng homestay bên dưới.</p>
         </div>
-        <OwnerInventory homestays={homestays} />
+        <OwnerInventory homestays={homestays} staffByHomestay={staffByHomestay} />
       </section>
     </OwnerShell>
   );
