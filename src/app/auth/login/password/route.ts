@@ -1,15 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { BackendLoginResponse, safeNext, sessionRedirect } from "@/lib/auth-session";
 import { publicOrigin } from "@/lib/public-origin";
-import { homeForRole, parseRole } from "@/lib/rbac";
-import { SESSION_COOKIE_NAME } from "@/lib/session-cookie";
-
-type BackendLoginResponse = {
-  sessionToken?: string;
-  expiresAt?: string;
-  redirectTo?: string;
-  role?: string;
-  user?: { role?: string };
-};
 
 export async function POST(request: NextRequest) {
   const origin = publicOrigin(request);
@@ -18,9 +9,10 @@ export async function POST(request: NextRequest) {
   const password = String(formData.get("password") ?? "");
   const next = safeNext(String(formData.get("next") ?? ""));
   const apiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+  const fail = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}&next=${encodeURIComponent(next)}`, origin));
 
-  if (!apiUrl) return NextResponse.redirect(new URL(`/login?error=api_env&next=${encodeURIComponent(next)}`, origin));
-  if (!email || !password) return NextResponse.redirect(new URL(`/login?error=password_required&next=${encodeURIComponent(next)}`, origin));
+  if (!apiUrl) return fail("api_env");
+  if (!email || !password) return fail("password_required");
 
   const loginResponse = await fetch(`${apiUrl}/api/auth/login`, {
     method: "POST",
@@ -29,30 +21,13 @@ export async function POST(request: NextRequest) {
     body: JSON.stringify({ email, password })
   }).catch(() => null);
 
-  if (!loginResponse?.ok) {
-    return NextResponse.redirect(new URL(`/login?error=password_login&next=${encodeURIComponent(next)}`, origin));
-  }
+  if (!loginResponse) return fail("api_env");
+  if (loginResponse.status === 403) return fail("account_locked");
+  if (!loginResponse.ok) return fail("password_login");
 
   const login = (await loginResponse.json()) as BackendLoginResponse;
-  const role = parseRole(login.user?.role ?? login.role) ?? "CUSTOMER";
-  if (!login.sessionToken) return NextResponse.redirect(new URL(`/login?error=role_lookup&next=${encodeURIComponent(next)}`, origin));
-
-  const target = next === "/" ? login.redirectTo || homeForRole(role) : next;
-  const response = NextResponse.redirect(new URL(target, origin));
-  response.cookies.set(SESSION_COOKIE_NAME, login.sessionToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: login.expiresAt ? new Date(login.expiresAt) : undefined,
-    maxAge: login.expiresAt ? undefined : 60 * 60 * 24 * 7
-  });
-  return response;
-}
-
-function safeNext(value?: string) {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value;
+  if (!login.sessionToken) return fail("role_lookup");
+  return sessionRedirect({ ...login, sessionToken: login.sessionToken }, next, origin);
 }
 
 function normalizeDemoLoginEmail(value: string) {
