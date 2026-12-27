@@ -29,13 +29,55 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
             </div>
           )}
           <div className="container-page max-w-3xl py-14">
-            <div className="whitespace-pre-wrap text-lg leading-9 text-ink-soft first-letter:float-left first-letter:mr-3 first-letter:font-heading first-letter:text-7xl first-letter:leading-[0.85] first-letter:text-brand">
-              {article.content}
-            </div>
+            <ArticleBody content={article.content} />
           </div>
         </article>
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+type Block = { kind: "heading" | "paragraph"; text: string } | { kind: "list"; items: string[] };
+
+// CMS content is plain text: blank lines split paragraphs, "## " starts a heading, "- " starts a list item.
+function parseContent(content: string): Block[] {
+  const blocks: Block[] = [];
+  for (const chunk of content.replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
+    const lines = chunk.split("\n").map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    if (lines.every((line) => line.startsWith("- "))) {
+      blocks.push({ kind: "list", items: lines.map((line) => line.slice(2)) });
+    } else if (lines.length === 1 && lines[0].startsWith("## ")) {
+      blocks.push({ kind: "heading", text: lines[0].slice(3) });
+    } else {
+      blocks.push({ kind: "paragraph", text: lines.join("\n") });
+    }
+  }
+  return blocks;
+}
+
+function ArticleBody({ content }: { content: string }) {
+  const blocks = parseContent(content);
+  const firstParagraph = blocks.findIndex((block) => block.kind === "paragraph");
+  return (
+    <div className="space-y-6 text-lg leading-9 text-ink-soft">
+      {blocks.map((block, index) => {
+        if (block.kind === "heading") {
+          return <h2 key={index} className="display pt-6 text-2xl text-ink md:text-3xl">{block.text}</h2>;
+        }
+        if (block.kind === "list") {
+          return (
+            <ul key={index} className="list-disc space-y-2 pl-6 marker:text-brand">
+              {block.items.map((item, i) => <li key={i}>{item}</li>)}
+            </ul>
+          );
+        }
+        const dropCap = index === firstParagraph
+          ? " first-letter:float-left first-letter:mr-3 first-letter:font-heading first-letter:text-7xl first-letter:leading-[0.85] first-letter:text-brand"
+          : "";
+        return <p key={index} className={`whitespace-pre-line${dropCap}`}>{block.text}</p>;
+      })}
+    </div>
   );
 }
